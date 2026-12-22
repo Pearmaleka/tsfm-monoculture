@@ -23,3 +23,9 @@
 - AutoCES instead of AutoARIMA: with season 24, statsforecast's AutoARIMA took about 20 s per series here (about 4 h
   for the hourly items); AutoCES takes 0.3 s.
 - Sundial with 20 samples instead of 100: 100 samples took 14 s per item on two CPU cores.
+
+## Runs made before all forecasts existed
+
+`analyze.py`, `explore.py` and `figures.py` were run once on the first five foundation models and the classical
+models to check that they run (non-finite values, file outputs). Estimates were not printed and the outputs were
+deleted.
