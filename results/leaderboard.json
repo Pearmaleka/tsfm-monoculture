@@ -2,25 +2,92 @@
  "n_entries": 203,
  "n_configs": 97,
  "groups": {
-  "foundation_no_leakage": 108,
-  "statistical": 7,
-  "deep_learning": 14
+  "FM": 108,
+  "stat": 7,
+  "deep": 14
  },
- "mean_corr": {
-  "FM-FM": 0.88475876941936,
-  "FM-stat": 0.2766217416263523,
-  "FM-deep": 0.7259472072703509,
-  "stat-stat": 0.12968114616095244,
-  "deep-deep": 0.688775078543605,
-  "stat-deep": 0.26043812303447134
+ "balanced": {
+  "mean_corr": {
+   "FM-FM cross org": {
+    "mean": 0.884,
+    "count": 5688
+   },
+   "FM-FM same org": {
+    "mean": 0.962,
+    "count": 90
+   },
+   "FM-deep": {
+    "mean": 0.726,
+    "count": 1512
+   },
+   "FM-stat": {
+    "mean": 0.277,
+    "count": 756
+   },
+   "deep-deep": {
+    "mean": 0.689,
+    "count": 91
+   },
+   "deep-stat": {
+    "mean": 0.26,
+    "count": 98
+   },
+   "stat-stat": {
+    "mean": 0.13,
+    "count": 21
+   }
+  },
+  "one_per_org": {
+   "n": 57,
+   "participation_ratio": 1.26,
+   "null_mean": 35.98,
+   "null_95": [
+    34.4,
+    37.44
+   ]
+  },
+  "variance_share_of_common_component": 0.855
  },
- "one_per_org": {
-  "n": 57,
-  "participation_ratio": 1.281133837819729,
-  "null_mean": 35.98036476210851,
-  "null_95": [
-   34.423640237777306,
-   37.333642904379204
-  ]
+ "all_entries": {
+  "mean_corr": {
+   "FM-FM cross org": {
+    "mean": 0.264,
+    "count": 5688
+   },
+   "FM-FM same org": {
+    "mean": 0.726,
+    "count": 90
+   },
+   "FM-deep": {
+    "mean": -0.002,
+    "count": 1512
+   },
+   "FM-stat": {
+    "mean": -0.146,
+    "count": 756
+   },
+   "deep-deep": {
+    "mean": 0.27,
+    "count": 91
+   },
+   "deep-stat": {
+    "mean": 0.068,
+    "count": 98
+   },
+   "stat-stat": {
+    "mean": 0.165,
+    "count": 21
+   }
+  },
+  "one_per_org": {
+   "n": 57,
+   "participation_ratio": 6.65,
+   "null_mean": 36.0,
+   "null_95": [
+    35.05,
+    36.92
+   ]
+  },
+  "variance_share_of_common_component": 0.141
  }
 }

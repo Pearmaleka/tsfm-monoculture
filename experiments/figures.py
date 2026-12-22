@@ -1,0 +1,145 @@
+"""Figures from results/exploratory.json and results/summary.json into figures/.
+
+    python experiments/figures.py
+"""
+
+import json
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+RES, FIG = ROOT / "results", ROOT / "figures"
+SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#8a63d2", "#6b6a63"]
+INK, MUTED, GRID = "#2f2e2b", "#6b6a63", "#e4e3dd"
+TYPES = ["same-org FM", "cross-org FM", "FM-supervised", "FM-classical", "supervised-supervised",
+         "supervised-classical", "classical-classical"]
+DIVERGING = LinearSegmentedColormap.from_list("div", [SERIES[0], "#f0efea", SERIES[1]])
+
+
+def tidy(ax, title=None, xlabel=None, ylabel=None, grid="x"):
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color(GRID)
+    ax.tick_params(colors=MUTED, labelsize=8)
+    if grid:
+        ax.grid(axis=grid, color=GRID, lw=0.7)
+    ax.set_axisbelow(True)
+    if title:
+        ax.set_title(title, loc="left", fontsize=9, color=INK)
+    if xlabel:
+        ax.set_xlabel(xlabel, color=MUTED, fontsize=8)
+    if ylabel:
+        ax.set_ylabel(ylabel, color=MUTED, fontsize=8)
+
+
+def pairs(ex):
+    """Residual correlation and ensemble diversity gain, one dot per model pair, mean and 95% CI per pair type."""
+    rows, summ = ex["pairs"], ex["summary"]
+    types = [t for t in TYPES if any(r["type"] == t for r in rows)]
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.4), sharey=True)
+    y = np.arange(len(types))[::-1]
+    for ax, key, title, xlabel in (
+        (axes[0], "corr3", "Do two models miss on the same items?", "residual correlation of log CRPS"),
+        (axes[1], "gain", "What does averaging the two buy?", "CRPS saved vs the members' mean"),
+    ):
+        rng = np.random.default_rng(0)
+        for yi, t in zip(y, types, strict=True):
+            v = np.array([r[key] for r in rows if r["type"] == t])
+            ax.scatter(v, yi + rng.uniform(-0.18, 0.18, len(v)), s=9, color=MUTED, alpha=0.45, lw=0)
+            s = summ[f"{key}|{t}"]
+            ax.plot(s["ci"], [yi, yi], color=SERIES[0], lw=2, solid_capstyle="round")
+            ax.plot(s["estimate"], yi, "o", color=SERIES[0], ms=5)
+        ax.axvline(0, color=INK, lw=0.8)
+        tidy(ax, title, xlabel)
+    axes[0].set_yticks(y, types, fontsize=8)
+    fig.text(0.01, 0.01, "Dots: model pairs. Blue: mean over pairs with 95% cluster-bootstrap interval (by series).",
+             fontsize=7, color=MUTED)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(FIG / "pairs.png", dpi=150)
+    plt.close(fig)
+
+
+def skill(ex):
+    """Pair correlation against the pair's mean skill: does agreement only track how good the models are?"""
+    rows = ex["pairs"]
+    show = ["cross-org FM", "same-org FM", "FM-supervised", "FM-classical"]
+    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    other = [r for r in rows if r["type"] not in show]
+    ax.scatter([r["mean_skill"] for r in other], [r["corr3"] for r in other], s=14, color=GRID, lw=0, label="other")
+    for k, t in enumerate(show):
+        v = [r for r in rows if r["type"] == t]
+        if v:
+            ax.scatter([r["mean_skill"] for r in v], [r["corr3"] for r in v], s=16, color=SERIES[k], lw=0.6,
+                       edgecolor="white", label=t)
+    ax.axhline(0, color=INK, lw=0.8)
+    tidy(ax, "Agreement against skill, one dot per model pair", "pair's mean skill (higher is better)",
+         "residual correlation", grid="both")
+    ax.legend(frameon=False, fontsize=7.5, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(FIG / "skill.png", dpi=150)
+    plt.close(fig)
+
+
+def failures(ex):
+    """How many foundation models fail together, against independence within each configuration."""
+    fc = ex["failure_clustering"]
+    obs, ind = np.array(fc["observed"]), np.array(fc["independent_within_config"])
+    k = np.arange(len(obs))
+    fig, ax = plt.subplots(figsize=(5.6, 3.3))
+    ax.bar(k, obs, width=0.7, color=SERIES[0], label="observed")
+    ax.plot(k, ind, "o-", color=SERIES[1], lw=2, ms=5, label="if failures were independent")
+    ax.set_yscale("log")
+    ax.set_xticks(k)
+    tidy(ax, "Foundation models worse than seasonal naive on the same item", "number of foundation models failing",
+         "share of items (log scale)", grid="y")
+    ax.legend(frameon=False, fontsize=7.5)
+    fig.tight_layout()
+    fig.savefig(FIG / "failures.png", dpi=150)
+    plt.close(fig)
+
+
+def heatmap(ex):
+    models = ex["models"]
+    idx = {m: i for i, m in enumerate(models)}
+    c = np.eye(len(models))
+    for r in ex["pairs"]:
+        c[idx[r["a"]], idx[r["b"]]] = c[idx[r["b"]], idx[r["a"]]] = r["corr3"]
+    lim = np.max(np.abs(c[~np.eye(len(models), dtype=bool)]))
+    fig, ax = plt.subplots(figsize=(6.2, 5.4))
+    im = ax.imshow(np.where(np.eye(len(models), dtype=bool), np.nan, c), cmap=DIVERGING, vmin=-lim, vmax=lim)
+    ax.set_xticks(range(len(models)), models, rotation=60, ha="right", fontsize=7.5)
+    ax.set_yticks(range(len(models)), models, fontsize=7.5)
+    for edge in np.cumsum([len(g) for g in ex["groups"].values()])[:-1]:
+        ax.axhline(edge - 0.5, color=INK, lw=0.8)
+        ax.axvline(edge - 0.5, color=INK, lw=0.8)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    ax.tick_params(colors=MUTED, length=0)
+    ax.set_title("Residual correlation of log CRPS (difficulty: three groups weighed equally)", loc="left",
+                 fontsize=9, color=INK)
+    cb = fig.colorbar(im, ax=ax, shrink=0.75)
+    cb.ax.tick_params(labelsize=7, colors=MUTED)
+    cb.outline.set_visible(False)
+    fig.tight_layout()
+    fig.savefig(FIG / "heatmap.png", dpi=150)
+    plt.close(fig)
+
+
+def main():
+    FIG.mkdir(exist_ok=True)
+    ex = json.loads((RES / "exploratory.json").read_text())
+    pairs(ex)
+    skill(ex)
+    failures(ex)
+    heatmap(ex)
+
+
+if __name__ == "__main__":
+    main()

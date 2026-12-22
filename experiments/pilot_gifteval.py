@@ -38,43 +38,63 @@ def participation_ratio(e):
     return float(ev.sum() ** 2 / (ev**2).sum())
 
 
-def main(results_dir):
-    y, meta = load(Path(results_dir))
-    kind = {m: meta[m].get("model_type", "?") for m in y.index}
-    leak = {m: meta[m].get("testdata_leakage", "?") for m in y.index}
-    fm = [m for m in y.index if kind[m] in ("zero-shot", "pretrained") and leak[m] == "No"]
-    stat = [m for m in y.index if kind[m] == "statistical"]
-    deep = [m for m in y.index if kind[m] == "deep-learning"]
-    # balanced difficulty: foundation, statistical and deep-learning groups get equal weight
-    b = (y.loc[fm].mean() + y.loc[stat].mean() + y.loc[deep].mean()) / 3
+def pair_table(e, groups, org):
+    """Residual correlation for every pair of entries, with pair type and the pair's skill."""
+    names = [m for g in groups.values() for m in g]
+    kind = {m: k for k, g in groups.items() for m in g}
+    c = np.corrcoef(e.loc[names].values)
+    rows = []
+    for i, a in enumerate(names):
+        for j in range(i + 1, len(names)):
+            b = names[j]
+            t = "-".join(sorted([kind[a], kind[b]]))
+            if t == "FM-FM":
+                t = "FM-FM same org" if org.get(a) == org.get(b) else "FM-FM cross org"
+            rows.append((t, c[i, j]))
+    return pd.DataFrame(rows, columns=["type", "corr"])
+
+
+def analyse(y, groups, org, centre):
+    fm, stat, deep = groups["FM"], groups["stat"], groups["deep"]
+    if centre == "balanced":  # each group's mean weighs a third
+        b = (y.loc[fm].mean() + y.loc[stat].mean() + y.loc[deep].mean()) / 3
+    else:  # plain mean over all entries; foundation models are 108 of 129
+        b = y.loc[fm + stat + deep].mean()
     e = y.sub(b, axis=1)
-    e = e.sub(e.mean(axis=1), axis=0)
-    c = np.corrcoef(e.loc[fm + stat + deep].values)
-    idx = {m: i for i, m in enumerate(fm + stat + deep)}
-
-    def mean_corr(a, bb):
-        v = [c[idx[i], idx[j]] for i in a for j in bb if i != j]
-        return float(np.mean(v))
-
-    org = {m: meta[m].get("org") or m for m in fm}
+    e = e.sub(e.mean(axis=1), axis=0)  # remove each entry's overall level
+    pairs = pair_table(e, groups, org)
     best = {}
     for m in fm:
-        if org[m] not in best or e.loc[m].mean() < e.loc[best[org[m]]].mean():
+        if org[m] not in best or y.loc[m].mean() < y.loc[best[org[m]]].mean():
             best[org[m]] = m
     one = sorted(best.values())
     pr = participation_ratio(e.loc[one].values)
     rng = np.random.default_rng(0)
     null = [participation_ratio(np.array([rng.permutation(r) for r in e.loc[one].values])) for _ in range(1000)]
-    out = {
-        "n_entries": len(y),
-        "n_configs": y.shape[1],
-        "groups": {"foundation_no_leakage": len(fm), "statistical": len(stat), "deep_learning": len(deep)},
-        "mean_corr": {"FM-FM": mean_corr(fm, fm), "FM-stat": mean_corr(fm, stat), "FM-deep": mean_corr(fm, deep),
-                      "stat-stat": mean_corr(stat, stat), "deep-deep": mean_corr(deep, deep),
-                      "stat-deep": mean_corr(stat, deep)},
-        "one_per_org": {"n": len(one), "participation_ratio": pr, "null_mean": float(np.mean(null)),
-                        "null_95": [float(np.percentile(null, 2.5)), float(np.percentile(null, 97.5))]},
+    # share of each foundation model's residual variance that is the models' common deviation
+    common = e.loc[one].mean()
+    share = float(common.var() / e.loc[one].var(axis=1).mean())
+    return {
+        "mean_corr": pairs.groupby("type")["corr"].agg(["mean", "count"]).round(3).to_dict(orient="index"),
+        "one_per_org": {"n": len(one), "participation_ratio": round(pr, 2), "null_mean": round(float(np.mean(null)), 2),
+                        "null_95": [round(float(np.percentile(null, q)), 2) for q in (2.5, 97.5)]},
+        "variance_share_of_common_component": round(share, 3),
     }
+
+
+def main(results_dir):
+    y, meta = load(Path(results_dir))
+    kind = {m: meta[m].get("model_type", "?") for m in y.index}
+    leak = {m: meta[m].get("testdata_leakage", "?") for m in y.index}
+    groups = {
+        "FM": [m for m in y.index if kind[m] in ("zero-shot", "pretrained") and leak[m] == "No"],
+        "stat": [m for m in y.index if kind[m] == "statistical"],
+        "deep": [m for m in y.index if kind[m] == "deep-learning"],
+    }
+    org = {m: (meta[m].get("org") or m) for m in y.index}
+    out = {"n_entries": len(y), "n_configs": y.shape[1], "groups": {k: len(v) for k, v in groups.items()}}
+    for centre in ("balanced", "all_entries"):
+        out[centre] = analyse(y, groups, org, centre)
     (ROOT / "results" / "leaderboard.json").write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
 

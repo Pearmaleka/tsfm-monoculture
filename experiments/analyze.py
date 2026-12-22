@@ -38,11 +38,12 @@ def load_forecasts(names, n_items):
         path = FC / f"{m}.npz"
         if not path.exists():
             continue
-        z = np.load(path)
-        off = np.r_[0, np.cumsum(z["lengths"])]
-        if len(z["lengths"]) != n_items:
+        with np.load(path) as z:  # read each array once: z["q"] decompresses the whole array on every access
+            q, lengths = z["q"], z["lengths"]
+        if len(lengths) != n_items:
             continue
-        out[m] = [z["q"][off[i] : off[i + 1]] for i in range(n_items)]
+        off = np.r_[0, np.cumsum(lengths)]
+        out[m] = [q[off[i] : off[i + 1]] for i in range(n_items)]
     return out
 
 
@@ -230,10 +231,11 @@ def main():
         p = FC / f"{m}-seed1.npz"
         if m not in fc or not p.exists():
             continue
-        z = np.load(p)
-        off = np.r_[0, np.cumsum(z["lengths"])]
+        with np.load(p) as z:
+            q1, lengths = z["q"], z["lengths"]
+        off = np.r_[0, np.cumsum(lengths)]
         sub = list(range(0, n, 4))
-        c1 = np.array([scaled_crps(z["q"][off[j] : off[j + 1]], items[i]["future"], items[i]["scale"])
+        c1 = np.array([scaled_crps(q1[off[j] : off[j + 1]], items[i]["future"], items[i]["scale"])
                        for j, i in enumerate(sub)])
         b = panel.difficulty()[sub]
         r = np.corrcoef(np.log(np.maximum(c1, 1e-6)) - b, panel.y[panel.idx[m]][sub] - b)[0, 1]

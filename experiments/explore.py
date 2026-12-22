@@ -1,0 +1,216 @@
+"""Exploratory analyses (notes/exploratory.md), run after the pre-registered ones.
+
+    python experiments/explore.py
+
+Adds the supervised comparators (N-HiTS, PatchTST), a second difficulty definition, failure clustering against
+independence within each configuration, and out-of-sample ensemble selection. Writes results/exploratory.json.
+"""
+
+import itertools
+import json
+
+import numpy as np
+from analyze import CLASSICAL, FOUNDATION, RES, Panel, load_forecasts, summarise
+from common import QUANTILES, load_items
+
+L = np.array(QUANTILES)
+SUPERVISED = ["nhits", "patchtst"]
+NAMES = {"FM": "FM", "sup": "supervised", "cl": "classical"}
+ORDER = ["FM", "sup", "cl"]
+
+
+def group_of(m):
+    return "FM" if m in FOUNDATION else "sup" if m in SUPERVISED else "cl"
+
+
+def pair_type(m, n):
+    a, b = group_of(m), group_of(n)
+    if a == b == "FM":
+        return "same-org FM" if FOUNDATION[m] == FOUNDATION[n] else "cross-org FM"
+    x, y = sorted([a, b], key=ORDER.index)
+    return f"{NAMES[x]}-{NAMES[y]}"
+
+
+class Stack:
+    """Forecasts grouped by horizon so that scores of many items and of ensembles are vectorised."""
+
+    def __init__(self, items, fc, models):
+        self.n = len(items)
+        self.blocks = []
+        for h in sorted({len(it["future"]) for it in items}):
+            idx = np.array([i for i, it in enumerate(items) if len(it["future"]) == h])
+            y = np.stack([items[i]["future"] for i in idx]).astype(float)
+            s = np.array([items[i]["scale"] for i in idx], float)
+            q = {m: np.stack([fc[m][i] for i in idx]).astype(float) for m in models}
+            self.blocks.append((idx, y, s, q))
+
+    def crps(self, weights):
+        """Scaled CRPS per item of the quantile average with the given {model: weight}."""
+        out = np.empty(self.n)
+        tot = sum(weights.values())
+        for idx, y, s, q in self.blocks:
+            ens = sum(w * q[m] for m, w in weights.items()) / tot
+            d = y[..., None] - ens
+            out[idx] = 2 * np.mean(np.maximum(L * d, (L - 1) * d), axis=(1, 2)) / s
+        return out
+
+
+def poisson_binomial(p):
+    """Distribution of the number of successes of independent Bernoulli(p_j)."""
+    dist = np.array([1.0])
+    for pj in p:
+        dist = np.convolve(dist, [1 - pj, pj])
+    return dist
+
+
+def failure_clustering(fail, fm, configs):
+    """Number of foundation models failing per item, observed and if failures were independent within each
+    configuration (each model keeping its own failure rate there)."""
+    k = np.sum([fail[m] for m in fm], axis=0)
+    observed = np.bincount(k, minlength=len(fm) + 1) / len(k)
+    expected = np.zeros(len(fm) + 1)
+    for c in np.unique(configs):
+        mask = configs == c
+        p = [fail[m][mask].mean() for m in fm]
+        expected += mask.sum() * poisson_binomial(p)
+    expected /= len(k)
+    var_indep = np.sum((np.arange(len(fm) + 1) - (expected * np.arange(len(fm) + 1)).sum()) ** 2 * expected)
+    return {"observed": observed.tolist(), "independent_within_config": expected.tolist(),
+            "all_fail_ratio": float(observed[-1] / expected[-1]) if expected[-1] > 0 else None,
+            "dispersion_index": float(k.var() / var_indep)}
+
+
+def greedy(stack, pool, train, test, steps=10):
+    """Caruana-style forward selection with replacement on `train` items; scored on `test` items."""
+    weights, path = {}, []
+    for _ in range(steps):
+        best, score = None, np.inf
+        for m in pool:
+            w = dict(weights)
+            w[m] = w.get(m, 0) + 1
+            v = stack.crps(w)[train].mean()
+            if v < score:
+                best, score = m, v
+        weights[best] = weights.get(best, 0) + 1
+        path.append(best)
+    return weights, float(stack.crps(weights)[test].mean())
+
+
+def main():
+    items = load_items()
+    n = len(items)
+    series = np.array([f"{it['config']}|{it['series']}" for it in items])
+    configs = np.array([it["config"] for it in items])
+    fc = load_forecasts(list(FOUNDATION) + CLASSICAL + SUPERVISED, n)
+    fm = [m for m in FOUNDATION if m in fc]
+    cl = [m for m in CLASSICAL if m in fc]
+    sup = [m for m in SUPERVISED if m in fc]
+    models = fm + sup + cl
+    stack = Stack(items, fc, models)
+    crps = np.array([stack.crps({m: 1}) for m in models])
+    raw = dict(zip(models, crps, strict=True))
+    groups = [g for g in (fm, cl, sup) if g]
+    three = Panel(models, crps, *groups)  # each group's mean weighs equally
+    pooled = Panel(models, crps, models)  # plain mean over all models
+    pairs = list(itertools.combinations(models, 2))
+    types = {p: pair_type(*p) for p in pairs}
+    ens = {p: stack.crps({p[0]: 1, p[1]: 1}) for p in pairs}
+    diff3 = {p: three.difficulty(p) for p in pairs}
+    diffp = {p: pooled.difficulty(p) for p in pairs}
+    y = dict(zip(models, three.y, strict=True))
+
+    def corr_with(b, p, w):
+        x1, x2 = y[p[0]] - b, y[p[1]] - b
+        m1, m2 = np.sum(w * x1) / w.sum(), np.sum(w * x2) / w.sum()
+        c1, c2 = x1 - m1, x2 - m2
+        return np.sum(w * c1 * c2) / np.sqrt(np.sum(w * c1 * c1) * np.sum(w * c2 * c2))
+
+    kinds = sorted(set(types.values()))
+    ref = "FM-supervised" if sup else "FM-classical"
+
+    def stats(w):
+        out = {}
+        sk = three.skill(w)
+        metric = {"corr3": {p: corr_with(diff3[p], p, w) for p in pairs},
+                  "corr_pooled": {p: corr_with(diffp[p], p, w) for p in pairs},
+                  "gain": {p: 1 - np.sum(w * ens[p]) / np.sum(w * (raw[p[0]] + raw[p[1]]) / 2) for p in pairs}}
+        for name, vals in metric.items():
+            for t in kinds:
+                out[f"{name}|{t}"] = float(np.mean([v for p, v in vals.items() if types[p] == t]))
+            sign = -1 if name == "gain" else 1  # positive = foundation models more alike than the reference
+            out[f"{name}: cross-org FM vs {ref}"] = sign * (out[f"{name}|cross-org FM"] - out[f"{name}|{ref}"])
+            # same contrast holding pair skill fixed
+            X = [[1, (sk[a] + sk[b]) / 2, abs(sk[a] - sk[b])] + [types[(a, b)] == t for t in kinds if t != ref]
+                 for a, b in pairs]
+            beta = np.linalg.lstsq(np.array(X, float), np.array([vals[p] for p in pairs]), rcond=None)[0]
+            col = 3 + [t for t in kinds if t != ref].index("cross-org FM")
+            out[f"{name}: cross-org FM vs {ref}, skill-adjusted"] = float(sign * beta[col])
+        return out
+
+    summary = summarise(stats, series)
+
+    naive = "seasonal-naive"
+    fail = {m: raw[m] > raw[naive] for m in models if m != naive}
+    clustering = failure_clustering(fail, fm, configs)
+    k = np.sum([fail[m] for m in fm], axis=0)
+    others = [m for m in models if m not in fm and m != naive]
+    best_fm = np.min([raw[m] for m in fm], axis=0)
+    best_other = np.min([raw[m] for m in others], axis=0) if others else np.full(n, np.inf)
+    rescue = {}
+    for lo in (len(fm), len(fm) - 2):
+        mask = k >= lo
+        share = float(np.mean(best_other[mask] < best_fm[mask])) if mask.any() else None
+        rescue[f">={lo} FMs fail"] = {"items": int(mask.sum()), "share_another_model_beats_best_FM": share}
+
+    # out-of-sample ensemble selection: does a pool beyond foundation models add anything?
+    rng = np.random.default_rng(0)
+    uniq = np.unique(series)
+    selection = {"FM pool": [], "all models": []}
+    picks = {m: 0 for m in models}
+    for _ in range(20):
+        half = set(rng.choice(uniq, len(uniq) // 2, replace=False))
+        train = np.array([s in half for s in series])
+        test = ~train
+        for name, pool in (("FM pool", fm), ("all models", models)):
+            wts, score = greedy(stack, pool, train, test)
+            selection[name].append(score)
+            if name == "all models":
+                for m, c in wts.items():
+                    picks[m] += c
+    best_single = min(fm, key=lambda m: raw[m].mean())
+    ensembles = {"best single FM": best_single, "best single FM score": float(raw[best_single].mean()),
+                 "greedy FM pool (test)": float(np.mean(selection["FM pool"])),
+                 "greedy all models (test)": float(np.mean(selection["all models"])),
+                 "greedy improvement from widening the pool": float(np.mean(np.array(selection["FM pool"])
+                                                                            - np.array(selection["all models"]))),
+                 "picks out of 200, all-model pool": picks,
+                 "oracle best FM per item": float(best_fm.mean()),
+                 "oracle best of all models per item": float(np.minimum(best_fm, np.min([raw[m] for m in models],
+                                                                                        axis=0)).mean())}
+
+    by_config = {}
+    for c in np.unique(configs):
+        w = (configs == c).astype(float) + 1e-12
+        vals = {}
+        for p in pairs:
+            vals.setdefault(types[p], []).append(corr_with(diff3[p], p, w))
+        by_config[str(c)] = {t: float(np.mean(v)) for t, v in vals.items()}
+
+    sk = three.skill(np.ones(n))
+    pair_rows = [{"a": a, "b": b, "type": types[(a, b)], "mean_skill": (sk[a] + sk[b]) / 2,
+                  "corr3": float(corr_with(diff3[(a, b)], (a, b), np.ones(n))),
+                  "gain": float(1 - ens[(a, b)].mean() / ((raw[a] + raw[b]) / 2).mean())} for a, b in pairs]
+    out = {"models": models, "groups": {"FM": fm, "supervised": sup, "classical": cl}, "reference_pair_type": ref,
+           "summary": summary, "failure_clustering": clustering, "rescue": rescue, "ensembles": ensembles,
+           "by_config": by_config, "pairs": pair_rows, "skill": sk,
+           "mean_scaled_crps": {m: float(raw[m].mean()) for m in models},
+           "failure_rate": {m: float(v.mean()) for m, v in fail.items()}}
+    (RES / "exploratory.json").write_text(json.dumps(out, indent=1))
+    for key, s in summary.items():
+        if ":" in key:
+            print(f"{key:62s} {s['estimate']:+.3f} [{s['ci'][0]:+.3f}, {s['ci'][1]:+.3f}]")
+    print(json.dumps({"failure_clustering": clustering, "rescue": rescue, "ensembles": ensembles}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

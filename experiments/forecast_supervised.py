@@ -41,7 +41,7 @@ def run(items, which):
         inp = int(max(2 * h, min(5 * h, shortest - h - 1, 512)))
         common = dict(h=h, input_size=inp, loss=MQLoss(quantiles=QUANTILES), max_steps=300, scaler_type="robust",
                       enable_progress_bar=False, enable_model_summary=False, logger=False, accelerator="cpu",
-                      random_seed=0, start_padding_enabled=True)
+                      random_seed=0, start_padding_enabled=True, windows_batch_size=256)
         model = NHITS(**common) if which == "nhits" else PatchTST(**common)
         nf = NeuralForecast(models=[model], freq=1)
         nf.fit(df=train)
