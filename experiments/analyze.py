@@ -64,16 +64,19 @@ def wcorr(x, y, w):
 class Panel:
     """Log scaled CRPS of every model, and the balanced difficulty estimates of the pre-registration."""
 
-    def __init__(self, models, crps, fm, cl):
+    def __init__(self, models, crps, *groups):
         self.models = list(models)
         self.idx = {m: k for k, m in enumerate(self.models)}
         self.y = np.log(np.maximum(crps, 1e-6))
-        self.fm, self.cl = [m for m in fm if m in self.idx], [m for m in cl if m in self.idx]
+        self.groups = [[m for m in g if m in self.idx] for g in groups]
 
     def difficulty(self, exclude=()):
-        f = [self.idx[m] for m in self.fm if m not in exclude]
-        c = [self.idx[m] for m in self.cl if m not in exclude]
-        return 0.5 * self.y[f].mean(0) + 0.5 * self.y[c].mean(0)
+        """Mean over groups of each group's mean log score, leaving out `exclude`; groups weigh equally."""
+        means = []
+        for g in self.groups:
+            rows = [self.idx[m] for m in g if m not in exclude]
+            means.append(self.y[rows].mean(0))
+        return np.mean(means, axis=0)
 
     def pair_corr(self, m, n, w):
         b = self.difficulty((m, n))
