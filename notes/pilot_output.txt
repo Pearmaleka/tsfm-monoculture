@@ -1,0 +1,17 @@
+108 foundation (no leakage) 6 statistical 14 deep 54 agentic
+residual corr FM-FM    (np.float64(0.26818768338309895), np.float64(0.2706807014683378), 11556)
+residual corr FM-stat  (np.float64(-0.14245963195311248), np.float64(-0.1380359271956545), 648)
+residual corr FM-deep  (np.float64(-0.00046466340743426984), np.float64(-0.022261058455906507), 1512)
+residual corr stat-stat (np.float64(0.1068111568127609), np.float64(0.06424885676399515), 30)
+residual corr deep-deep (np.float64(0.27263156041384434), np.float64(0.2941148700836276), 182)
+raw corr FM-FM 0.8893623191254225 FM-stat 0.3258004203265595
+top pairs [(np.float64(0.99), 'Axiomorph-TimesFM2.5-v1', 'TimesFM-2.5'), (np.float64(0.98), 'Axiomorph-TiRex2-v1', 'TiRex-2-Pretrained'), (np.float64(0.98), 'Axiomorph-Chronos2-99M-v1', 'Axiomorph-Chronos2-v1'), (np.float64(0.98), 'Zitra-Core-3.5', 'Zitra-Core-v3'), (np.float64(0.98), 'Timestral-123M', 'Timestral-209M'), (np.float64(0.97), 'Simons-25M', 'Simons-60M'), (np.float64(0.97), 'Zitra-Core-v3', 'Zitra-Titan-3.5'), (np.float64(0.97), 'Xihe-max', 'Xihe-ultra')]
+bottom pairs [(np.float64(-0.47), 'VISIT-1.0', 't0-beta'), (np.float64(-0.48), 'TiRex-2-Zeroshot', 'VISIT-1.0'), (np.float64(-0.49), 'ChakraTS', 'VISIT-1.0'), (np.float64(-0.52), 'EFG-base', 'VISIT-1.0'), (np.float64(-0.55), 'EXAONE-Forecast', 'VISIT-1.0')]
+best single FM by mean log rel CRPS Chronos-3 (Large) -0.844
+oracle per-config best among FMs -1.049  among FMs+stat -1.049
+configs where a stat model beats every FM 1 of 97
+effective number (participation ratio): FMs 9.5 of 108 | all 8.5 of 182
+pairs with raw correlation > 0.98: 1357
+orgs 57 | effective number, one FM per org: 10.3
+null (independent residuals): effective number 35.6
+share of residual variance in first 3 components 0.46

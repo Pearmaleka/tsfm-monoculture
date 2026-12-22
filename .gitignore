@@ -1,0 +1,5 @@
+__pycache__/
+data/
+results/forecasts/_test_*
+results/*.log
+results/items.pkl
