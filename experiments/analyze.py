@@ -76,7 +76,8 @@ class Panel:
         means = []
         for g in self.groups:
             rows = [self.idx[m] for m in g if m not in exclude]
-            means.append(self.y[rows].mean(0))
+            if rows:  # a group emptied by the exclusion drops out (only the two supervised models, exploratory)
+                means.append(self.y[rows].mean(0))
         return np.mean(means, axis=0)
 
     def pair_corr(self, m, n, w):
