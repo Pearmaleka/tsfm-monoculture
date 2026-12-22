@@ -29,7 +29,7 @@ def save(name, items, quantiles, seconds, extra=None):
     """quantiles: list (one per item) of arrays (horizon, 9), monotone, float32."""
     OUT.mkdir(parents=True, exist_ok=True)
     q = [np.sort(np.asarray(a, dtype=np.float32), axis=-1) for a in quantiles]
-    assert len(q) == len(items) and all(a.shape == (len(it["future"]), 9) for a, it in zip(q, items))
+    assert len(q) == len(items) and all(a.shape == (len(it["future"]), 9) for a, it in zip(q, items, strict=True))
     assert all(np.isfinite(a).all() for a in q), name
     np.savez_compressed(OUT / f"{name}.npz", q=np.concatenate(q), lengths=np.array([len(a) for a in q]))
     meta = {"model": name, "seconds": seconds, "n_items": len(items), **(extra or {})}

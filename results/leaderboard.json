@@ -1,0 +1,26 @@
+{
+ "n_entries": 203,
+ "n_configs": 97,
+ "groups": {
+  "foundation_no_leakage": 108,
+  "statistical": 7,
+  "deep_learning": 14
+ },
+ "mean_corr": {
+  "FM-FM": 0.88475876941936,
+  "FM-stat": 0.2766217416263523,
+  "FM-deep": 0.7259472072703509,
+  "stat-stat": 0.12968114616095244,
+  "deep-deep": 0.688775078543605,
+  "stat-deep": 0.26043812303447134
+ },
+ "one_per_org": {
+  "n": 57,
+  "participation_ratio": 1.281133837819729,
+  "null_mean": 35.98036476210851,
+  "null_95": [
+   34.423640237777306,
+   37.333642904379204
+  ]
+ }
+}
