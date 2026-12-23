@@ -41,3 +41,16 @@ Also exploratory, chosen because they need no difficulty model:
 
 Pair skill is held fixed by the same regression as P2. The pre-registered predictions P1-P5 are evaluated exactly as
 written, without the supervised models.
+
+## Added after the first full run (post hoc)
+
+- Tetrachoric correlation of co-failure: the correlation of two latent normals, thresholded at each model's
+  failure rate, that reproduces the rate of failing together. The odds ratio still grows when both failure rates are
+  small for the same latent correlation, and foundation models fail far less often than the others; the
+  tetrachoric correlation does not.
+- Without Chronos-Bolt-small. The GIFT-Eval leaderboard marks `chronos_bolt_small` as having seen test data
+  (`testdata_leakage: Yes`); none of the other nine foundation models is marked. This was checked only after the
+  runs. `python experiments/explore.py --drop chronos-bolt-small` writes
+  `results/exploratory_without_chronos-bolt-small.json`.
+- For the items on which every foundation model fails: their configurations, which other model does best there, and
+  how much better it is.

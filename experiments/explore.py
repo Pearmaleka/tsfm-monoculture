@@ -6,12 +6,14 @@ Adds the supervised comparators (N-HiTS, PatchTST), a second difficulty definiti
 independence within each configuration, and out-of-sample ensemble selection. Writes results/exploratory.json.
 """
 
+import argparse
 import itertools
 import json
 
 import numpy as np
 from analyze import CLASSICAL, FOUNDATION, RES, Panel, load_usable, summarise
 from common import QUANTILES
+from scipy.special import ndtr, ndtri, owens_t
 
 L = np.array(QUANTILES)
 SUPERVISED = ["nhits", "patchtst"]
@@ -55,6 +57,28 @@ class Stack:
         return out
 
 
+def bvn(h, k, r):
+    """P(X <= h, Y <= k) for a standard bivariate normal with correlation r, via Owen's T (h, k nonzero)."""
+    sr = np.sqrt(1 - r * r)
+    beta = np.where((h * k > 0) | ((h * k == 0) & (h + k >= 0)), 0.0, 0.5)
+    tails = owens_t(h, (k - r * h) / (h * sr)) + owens_t(k, (h - r * k) / (k * sr))
+    return 0.5 * ndtr(h) + 0.5 * ndtr(k) - tails - beta
+
+
+def tetrachoric(p1, p2, p11):
+    """Correlation of latent normals, thresholded at each model's failure rate, that gives P(both fail) = p11.
+    Unlike the lift or the odds ratio, it does not grow just because failures are rare."""
+    h = ndtri(np.clip(p1, 1e-6, 1 - 1e-6))
+    k = ndtri(np.clip(p2, 1e-6, 1 - 1e-6))
+    h, k = np.where(np.abs(h) < 1e-9, 1e-9, h), np.where(np.abs(k) < 1e-9, 1e-9, k)
+    lo, hi = np.full(np.shape(h), -0.999), np.full(np.shape(h), 0.999)
+    for _ in range(40):  # bisection; P(both fail) increases with the correlation
+        mid = (lo + hi) / 2
+        below = bvn(h, k, mid) < p11
+        lo, hi = np.where(below, mid, lo), np.where(below, hi, mid)
+    return (lo + hi) / 2
+
+
 def poisson_binomial(p):
     """Distribution of the number of successes of independent Bernoulli(p_j)."""
     dist = np.array([1.0])
@@ -96,8 +120,8 @@ def greedy(stack, pool, train, test, steps=10):
     return weights, float(stack.crps(weights)[test].mean())
 
 
-def main():
-    items, fc, _, _ = load_usable(list(FOUNDATION) + CLASSICAL + SUPERVISED)
+def main(drop=(), out_name="exploratory.json"):
+    items, fc, _, _ = load_usable([m for m in list(FOUNDATION) + CLASSICAL + SUPERVISED if m not in drop])
     n = len(items)
     series = np.array([f"{it['config']}|{it['series']}" for it in items])
     configs = np.array([it["config"] for it in items])
@@ -139,6 +163,14 @@ def main():
         n01, n00 = np.sum(w * (~fa & fb)), np.sum(w * (~fa & ~fb))
         return float(np.log((n11 + 0.5) * (n00 + 0.5) / ((n10 + 0.5) * (n01 + 0.5))))
 
+    fa = np.array([fail[a] for a, _ in fail_pairs], float)
+    fb = np.array([fail[b] for _, b in fail_pairs], float)
+
+    def tetra(w):
+        tot = w.sum()
+        vals = tetrachoric(fa @ w / tot, fb @ w / tot, (fa * fb) @ w / tot)
+        return dict(zip(fail_pairs, vals, strict=True))
+
     def stats(w):
         out = {}
         sk = three.skill(w)
@@ -150,6 +182,8 @@ def main():
                   "gain_best": {p: 1 - np.sum(w * ens[p]) / min(np.sum(w * raw[p[0]]), np.sum(w * raw[p[1]]))
                                 for p in pairs},
                   "cofail_log_odds": {p: log_odds(*p, w) for p in fail_pairs},
+                  # added after the first full run, to check the odds ratio against rare-failure inflation
+                  "cofail_tetrachoric": tetra(w),
                   # P4's measure item by item, so that a few items with huge scaled CRPS do not decide it
                   "gain_per_item": {p: np.sum(w * gain_item[p]) / w.sum() for p in pairs}}
         for name, vals in metric.items():
@@ -178,7 +212,13 @@ def main():
     for lo in (len(fm), len(fm) - 2):
         mask = k >= lo
         share = float(np.mean(best_other[mask] < best_fm[mask])) if mask.any() else None
-        rescue[f">={lo} FMs fail"] = {"items": int(mask.sum()), "share_another_model_beats_best_FM": share}
+        winner = [others[j] for j in np.argmin([raw[m][mask] for m in others], axis=0)] if others else []
+        rescue[f">={lo} FMs fail"] = {
+            "items": int(mask.sum()), "share_another_model_beats_best_FM": share,
+            "configs": {str(c): int(v) for c, v in zip(*np.unique(configs[mask], return_counts=True), strict=True)},
+            "best other model": {m: winner.count(m) for m in sorted(set(winner))},
+            "median ratio best other / best FM": float(np.median(best_other[mask] / best_fm[mask])) if mask.any()
+            else None}
 
     fail_by_config = {str(c): {"all FMs fail": float(np.mean(k[configs == c] == len(fm))),
                                "most FMs fail": float(np.mean(k[configs == c] >= len(fm) - 2)),
@@ -220,7 +260,9 @@ def main():
         by_config[str(c)] = {t: float(np.mean(v)) for t, v in vals.items()}
 
     sk = three.skill(np.ones(n))
+    tet = tetra(np.ones(n))
     pair_rows = [{"a": a, "b": b, "type": types[(a, b)], "mean_skill": (sk[a] + sk[b]) / 2,
+                  "cofail_tetrachoric": float(tet[(a, b)]) if (a, b) in tet else None,
                   "corr3": float(corr_with(diff3[(a, b)], (a, b), np.ones(n))),
                   "gain": float(1 - ens[(a, b)].mean() / ((raw[a] + raw[b]) / 2).mean()),
                   "gain_best": float(1 - ens[(a, b)].mean() / min(raw[a].mean(), raw[b].mean()))} for a, b in pairs]
@@ -230,7 +272,8 @@ def main():
            "by_config": by_config, "pairs": pair_rows, "skill": sk,
            "mean_scaled_crps": {m: float(raw[m].mean()) for m in models},
            "failure_rate": {m: float(v.mean()) for m, v in fail.items()}}
-    (RES / "exploratory.json").write_text(json.dumps(out, indent=1))
+    out["dropped"] = list(drop)
+    (RES / out_name).write_text(json.dumps(out, indent=1))
     for key, s in summary.items():
         if ":" in key:
             print(f"{key:62s} {s['estimate']:+.3f} [{s['ci'][0]:+.3f}, {s['ci'][1]:+.3f}]")
@@ -238,4 +281,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--drop", nargs="*", default=[], help="models to leave out (robustness)")
+    a = ap.parse_args()
+    main(tuple(a.drop), "exploratory.json" if not a.drop else f"exploratory_without_{'_'.join(a.drop)}.json")

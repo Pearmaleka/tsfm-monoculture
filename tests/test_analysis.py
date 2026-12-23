@@ -35,3 +35,14 @@ def test_difficulty_leaves_the_pair_out_and_weighs_groups_equally():
     p = Panel(models, crps, ["a", "b", "c"], ["x", "y"])
     assert np.allclose(p.difficulty(), 0.5 * np.array([3, 4]) + 0.5 * np.array([15, 15]))
     assert np.allclose(p.difficulty(("a", "x")), 0.5 * np.array([4, 5]) + 0.5 * np.array([20, 20]))
+
+
+def test_tetrachoric_recovers_the_latent_correlation():
+    from explore import bvn, tetrachoric
+
+    for r in (-0.4, 0.0, 0.3, 0.7):
+        for p1, p2 in ((0.1, 0.1), (0.4, 0.4), (0.1, 0.4)):
+            from scipy.special import ndtri
+
+            p11 = bvn(np.array(ndtri(p1)), np.array(ndtri(p2)), np.array(r))
+            assert abs(tetrachoric(np.array(p1), np.array(p2), p11) - r) < 1e-4

@@ -3,7 +3,7 @@ name = "mono"
 version = "0.1.0"
 description = "Do time-series foundation models make the same mistakes?"
 requires-python = ">=3.11"
-dependencies = ["numpy", "pyarrow", "matplotlib"]
+dependencies = ["numpy", "scipy", "pyarrow", "matplotlib"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]

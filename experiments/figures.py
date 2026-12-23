@@ -40,27 +40,31 @@ def tidy(ax, title=None, xlabel=None, ylabel=None, grid="x"):
 
 
 def pairs(ex):
-    """Residual correlation and ensemble diversity gain, one dot per model pair, mean and 95% CI per pair type."""
+    """Three views of how alike two models are, one dot per model pair, mean and 95% CI per pair type."""
     rows, summ = ex["pairs"], ex["summary"]
     types = [t for t in TYPES if any(r["type"] == t for r in rows)]
-    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.4), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(10.4, 3.5), sharey=True)
     y = np.arange(len(types))[::-1]
-    for ax, key, title, xlabel in (
-        (axes[0], "corr3", "Do two models miss on the same items?", "residual correlation of log CRPS"),
-        (axes[1], "gain_best", "Does averaging beat the better model?", "CRPS saved vs the better member"),
-    ):
+    panels = (
+        (axes[0], "corr3", "Miss on the same items?", "residual correlation of log CRPS"),
+        (axes[1], "cofail_tetrachoric", "Fail on the same items?", "co-failure, tetrachoric correlation"),
+        (axes[2], "gain_best", "Does averaging beat the better one?", "CRPS saved vs the better member"),
+    )
+    for ax, key, title, xlabel in panels:
         rng = np.random.default_rng(0)
         for yi, t in zip(y, types, strict=True):
-            v = np.array([r[key] for r in rows if r["type"] == t])
-            ax.scatter(v, yi + rng.uniform(-0.18, 0.18, len(v)), s=9, color=MUTED, alpha=0.45, lw=0)
-            s = summ[f"{key}|{t}"]
-            ax.plot(s["ci"], [yi, yi], color=SERIES[0], lw=2, solid_capstyle="round")
-            ax.plot(s["estimate"], yi, "o", color=SERIES[0], ms=5)
+            v = np.array([r[key] for r in rows if r["type"] == t and r.get(key) is not None])
+            if len(v):
+                ax.scatter(v, yi + rng.uniform(-0.18, 0.18, len(v)), s=9, color=MUTED, alpha=0.45, lw=0)
+            s = summ.get(f"{key}|{t}")
+            if s:
+                ax.plot(s["ci"], [yi, yi], color=SERIES[0], lw=2, solid_capstyle="round")
+                ax.plot(s["estimate"], yi, "o", color=SERIES[0], ms=5)
         ax.axvline(0, color=INK, lw=0.8)
         tidy(ax, title, xlabel)
     axes[0].set_yticks(y, types, fontsize=8)
-    fig.text(0.01, 0.01, "Dots: model pairs. Blue: mean over pairs with 95% cluster-bootstrap interval (by series).",
-             fontsize=7, color=MUTED)
+    fig.text(0.01, 0.01, "Dots: model pairs (pairs with seasonal naive have no co-failure). Blue: mean over pairs, "
+             "95% cluster-bootstrap interval by series.", fontsize=7, color=MUTED)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(FIG / "pairs.png", dpi=150)
     plt.close(fig)
@@ -81,7 +85,7 @@ def skill(ex):
     ax.axhline(0, color=INK, lw=0.8)
     tidy(ax, "Agreement against skill, one dot per model pair", "pair's mean skill (higher is better)",
          "residual correlation", grid="both")
-    ax.legend(frameon=False, fontsize=7.5, loc="upper left")
+    ax.legend(frameon=False, fontsize=7.5, loc="lower right")
     fig.tight_layout()
     fig.savefig(FIG / "skill.png", dpi=150)
     plt.close(fig)
@@ -94,7 +98,7 @@ def failures(ex):
     k = np.arange(len(obs))
     fig, ax = plt.subplots(figsize=(5.6, 3.3))
     ax.bar(k, obs, width=0.7, color=SERIES[0], label="observed")
-    ax.plot(k, ind, "o-", color=SERIES[1], lw=2, ms=5, label="if failures were independent")
+    ax.plot(k, ind, "o-", color=SERIES[1], lw=2, ms=5, label="if independent within each dataset")
     ax.set_yscale("log")
     ax.set_xticks(k)
     tidy(ax, "Foundation models worse than seasonal naive on the same item", "number of foundation models failing",

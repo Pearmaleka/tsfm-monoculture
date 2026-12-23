@@ -8,5 +8,6 @@ The main environment runs Chronos-Bolt/2/3 (chronos-forecasting 3.0), TimesFM-2.
     uv venv -p 3.11 granite && uv pip install -p granite/bin/python torch granite-tsfm
     uv venv -p 3.11 sundial && uv pip install -p sundial/bin/python torch "transformers==4.40.1" pandas
     python3 -m venv stats   && stats/bin/pip install statsforecast pandas numpy
+    uv venv -p 3.11 deep    && uv pip install -p deep/bin/python torch neuralforecast   # N-HiTS, PatchTST
 
 (PyTorch CPU wheels via --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match.)
