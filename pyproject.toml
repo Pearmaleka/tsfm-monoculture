@@ -21,6 +21,7 @@ pythonpath = ["src", "experiments"]
 [tool.ruff]
 line-length = 120
 target-version = "py311"
+src = ["src", "experiments"]  # scripts in experiments/ import each other as first-party modules
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

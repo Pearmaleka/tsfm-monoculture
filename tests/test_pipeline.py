@@ -2,10 +2,11 @@
 
 import json
 
+import numpy as np
+
 import analyze
 import explore
 import figures
-import numpy as np
 
 
 def synthetic(tmp_path):

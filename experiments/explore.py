@@ -11,9 +11,10 @@ import itertools
 import json
 
 import numpy as np
+from scipy.special import ndtr, ndtri, owens_t
+
 from analyze import CLASSICAL, FOUNDATION, RES, Panel, load_usable, summarise
 from common import QUANTILES
-from scipy.special import ndtr, ndtri, owens_t
 
 L = np.array(QUANTILES)
 SUPERVISED = ["nhits", "patchtst"]
