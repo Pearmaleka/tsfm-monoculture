@@ -25,8 +25,10 @@
    pair's gain came out as 0.000. This was found in the first full run of `analyze.py`, which printed a mean
    scaled CRPS of 851438 for the best model. All analyses now use the other 1344 items. Seen in that first run,
    before the change: P1 difference +0.655, P2 coefficient +0.706, P3 difference +2.96, P5 participation ratio 1.69
-   against a null mean of 6.97, P4 degenerate. The log-scale measures (P1, P2, P5) barely depend on these items,
-   because every model scores the same on them.
+   against a null mean of 6.97, P4 degenerate. The log-scale measures depend on these items too: a model that
+   predicts exactly zero on an all-zero item scores log(1e-6), one that predicts 0.001 scores about +11, so the 16
+   items spread the log scores over 25 units and pulled the correlations (cross-organisation foundation pairs 0.25
+   with them, 0.51 without; classical pairs 0.76 with them, 0.45 without).
 
 ## Design decisions made before registering (not deviations)
 
