@@ -18,6 +18,16 @@
    agreement among learned models in general, so the disclosed participation ratio is not evidence of monoculture.
    This motivated the exploratory additions in `notes/exploratory.md`; P1-P5 are tested as registered.
 
+3. **16 items excluded because their scale is undefined.** The scale is the mean absolute seasonal difference of
+   the context. For 16 items (14 covid_deaths, 2 bitbrains_fast_storage) the context is all zeros, so the scale is
+   zero; the item builder had put 1e-8 in its place. Two of them have a non-zero future, which gave every model a
+   scaled CRPS near 7e8 there, so the means over items that P4 uses were decided by those two items and every
+   pair's gain came out as 0.000. This was found in the first full run of `analyze.py`, which printed a mean
+   scaled CRPS of 851438 for the best model. All analyses now use the other 1344 items. Seen in that first run,
+   before the change: P1 difference +0.655, P2 coefficient +0.706, P3 difference +2.96, P5 participation ratio 1.69
+   against a null mean of 6.97, P4 degenerate. The log-scale measures (P1, P2, P5) barely depend on these items,
+   because every model scores the same on them.
+
 ## Design decisions made before registering (not deviations)
 
 - AutoCES instead of AutoARIMA: with season 24, statsforecast's AutoARIMA took about 20 s per series here (about 4 h

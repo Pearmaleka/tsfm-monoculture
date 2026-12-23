@@ -10,8 +10,8 @@ import itertools
 import json
 
 import numpy as np
-from analyze import CLASSICAL, FOUNDATION, RES, Panel, load_forecasts, summarise
-from common import QUANTILES, load_items
+from analyze import CLASSICAL, FOUNDATION, RES, Panel, load_usable, summarise
+from common import QUANTILES
 
 L = np.array(QUANTILES)
 SUPERVISED = ["nhits", "patchtst"]
@@ -97,11 +97,10 @@ def greedy(stack, pool, train, test, steps=10):
 
 
 def main():
-    items = load_items()
+    items, fc, _, _ = load_usable(list(FOUNDATION) + CLASSICAL + SUPERVISED)
     n = len(items)
     series = np.array([f"{it['config']}|{it['series']}" for it in items])
     configs = np.array([it["config"] for it in items])
-    fc = load_forecasts(list(FOUNDATION) + CLASSICAL + SUPERVISED, n)
     fm = [m for m in FOUNDATION if m in fc]
     cl = [m for m in CLASSICAL if m in fc]
     sup = [m for m in SUPERVISED if m in fc]
@@ -115,6 +114,7 @@ def main():
     pairs = list(itertools.combinations(models, 2))
     types = {p: pair_type(*p) for p in pairs}
     ens = {p: stack.crps({p[0]: 1, p[1]: 1}) for p in pairs}
+    gain_item = {p: 1 - ens[p] / np.maximum((raw[p[0]] + raw[p[1]]) / 2, 1e-12) for p in pairs}
     diff3 = {p: three.difficulty(p) for p in pairs}
     diffp = {p: pooled.difficulty(p) for p in pairs}
     y = dict(zip(models, three.y, strict=True))
@@ -149,7 +149,9 @@ def main():
                   # members' mean, rewards a skill gap even when the worse member adds nothing)
                   "gain_best": {p: 1 - np.sum(w * ens[p]) / min(np.sum(w * raw[p[0]]), np.sum(w * raw[p[1]]))
                                 for p in pairs},
-                  "cofail_log_odds": {p: log_odds(*p, w) for p in fail_pairs}}
+                  "cofail_log_odds": {p: log_odds(*p, w) for p in fail_pairs},
+                  # P4's measure item by item, so that a few items with huge scaled CRPS do not decide it
+                  "gain_per_item": {p: np.sum(w * gain_item[p]) / w.sum() for p in pairs}}
         for name, vals in metric.items():
             for t in kinds:
                 v = [v for p, v in vals.items() if types[p] == t]

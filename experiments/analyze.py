@@ -47,6 +47,27 @@ def load_forecasts(names, n_items):
     return out
 
 
+def defined_scale(items):
+    """False for items whose context has no seasonal variation: the MASE scale is zero, so scaled CRPS is undefined
+    (16 of 1360: 14 covid_deaths, 2 bitbrains series that are all zeros; see notes/deviations.md)."""
+    keep = []
+    for it in items:
+        x, m = it["context"], it["season"]
+        d = np.abs(x[m:] - x[:-m]) if len(x) > m else np.abs(np.diff(x))
+        keep.append(bool(len(d) and np.mean(d) > 0))
+    return np.array(keep)
+
+
+def load_usable(names):
+    """Items with a defined scale and every model's forecasts for them (lists aligned with the items)."""
+    items_all = load_items()
+    keep = defined_scale(items_all)
+    fc_all = load_forecasts(names, len(items_all))
+    items = [it for it, k in zip(items_all, keep, strict=True) if k]
+    fc = {m: [q for q, k in zip(v, keep, strict=True) if k] for m, v in fc_all.items()}
+    return items, fc, items_all, keep
+
+
 def scaled_crps(q, y, scale):
     d = y[:, None] - q
     return 2 * float(np.mean(np.maximum(L * d, (L - 1) * d))) / scale
@@ -127,10 +148,9 @@ def summarise(stat_fn, series_ids, seed=0):
 
 
 def main():
-    items = load_items()
+    items, fc, items_all, keep = load_usable(list(FOUNDATION) + CLASSICAL)
     n = len(items)
     series = np.array([f"{it['config']}|{it['series']}" for it in items])
-    fc = load_forecasts(list(FOUNDATION) + CLASSICAL, n)
     fm = [m for m in FOUNDATION if m in fc]
     cl = [m for m in CLASSICAL if m in fc]
     models = fm + cl
@@ -235,9 +255,11 @@ def main():
         with np.load(p) as z:
             q1, lengths = z["q"], z["lengths"]
         off = np.r_[0, np.cumsum(lengths)]
-        sub = list(range(0, n, 4))
-        c1 = np.array([scaled_crps(q1[off[j] : off[j + 1]], items[i]["future"], items[i]["scale"])
-                       for j, i in enumerate(sub)])
+        pos = {o: k for k, o in enumerate(np.flatnonzero(keep))}  # original index -> index among usable items
+        rep = [(j, i) for j, i in enumerate(range(0, len(items_all), 4)) if keep[i]]  # every 4th original item
+        c1 = np.array([scaled_crps(q1[off[j] : off[j + 1]], items_all[i]["future"], items_all[i]["scale"])
+                       for j, i in rep])
+        sub = [pos[i] for _, i in rep]
         b = panel.difficulty()[sub]
         r = np.corrcoef(np.log(np.maximum(c1, 1e-6)) - b, panel.y[panel.idx[m]][sub] - b)[0, 1]
         reliability[m] = float(r)
@@ -264,6 +286,7 @@ def main():
 
     out = {
         "n_items": n,
+        "n_items_excluded_undefined_scale": int((~keep).sum()),
         "n_series": int(len(np.unique(series))),
         "models": models,
         "skill": skill,
