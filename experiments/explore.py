@@ -178,6 +178,11 @@ def main():
         share = float(np.mean(best_other[mask] < best_fm[mask])) if mask.any() else None
         rescue[f">={lo} FMs fail"] = {"items": int(mask.sum()), "share_another_model_beats_best_FM": share}
 
+    fail_by_config = {str(c): {"all FMs fail": float(np.mean(k[configs == c] == len(fm))),
+                               "most FMs fail": float(np.mean(k[configs == c] >= len(fm) - 2)),
+                               "mean FM failure rate": float(np.mean([fail[m][configs == c].mean() for m in fm]))}
+                      for c in np.unique(configs)}
+
     # out-of-sample ensemble selection: does a pool beyond foundation models add anything?
     rng = np.random.default_rng(0)
     uniq = np.unique(series)
@@ -219,6 +224,7 @@ def main():
                   "gain_best": float(1 - ens[(a, b)].mean() / min(raw[a].mean(), raw[b].mean()))} for a, b in pairs]
     out = {"models": models, "groups": {"FM": fm, "supervised": sup, "classical": cl}, "reference_pair_type": ref,
            "summary": summary, "failure_clustering": clustering, "rescue": rescue, "ensembles": ensembles,
+           "failures_by_config": fail_by_config,
            "by_config": by_config, "pairs": pair_rows, "skill": sk,
            "mean_scaled_crps": {m: float(raw[m].mean()) for m in models},
            "failure_rate": {m: float(v.mean()) for m, v in fail.items()}}
