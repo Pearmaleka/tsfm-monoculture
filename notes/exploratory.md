@@ -24,7 +24,11 @@ similar skill, the agreement is specific to pretraining (shared data or recipe),
 
 Also exploratory, chosen because they need no difficulty model:
 
-- ensemble diversity gain by pair type (as in P4), with foundation-supervised pairs as the reference;
+- ensemble diversity gain by pair type (as in P4), with foundation-supervised pairs as the reference, and also the
+  gain over the better member of the pair. P4's denominator (the members' mean CRPS) grows with the members' skill
+  gap: averaging a good model with a biased one beats their mean by a lot even when it does not beat the good model,
+  so P4 favours foundation-classical pairs whether or not the classical models add anything. The gain over the
+  better member asks the practical question: does adding the second model help the first?
 - the number of foundation models failing on the same item against the Poisson-binomial distribution expected if
   failures were independent within each configuration (each model keeping its failure rate there), and how often
   another model beats every foundation model on the items where all of them fail;

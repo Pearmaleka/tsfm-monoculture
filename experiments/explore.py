@@ -133,11 +133,15 @@ def main():
         sk = three.skill(w)
         metric = {"corr3": {p: corr_with(diff3[p], p, w) for p in pairs},
                   "corr_pooled": {p: corr_with(diffp[p], p, w) for p in pairs},
-                  "gain": {p: 1 - np.sum(w * ens[p]) / np.sum(w * (raw[p[0]] + raw[p[1]]) / 2) for p in pairs}}
+                  "gain": {p: 1 - np.sum(w * ens[p]) / np.sum(w * (raw[p[0]] + raw[p[1]]) / 2) for p in pairs},
+                  # over the better member: does adding the second model help the first? (P4's denominator, the
+                  # members' mean, rewards a skill gap even when the worse member adds nothing)
+                  "gain_best": {p: 1 - np.sum(w * ens[p]) / min(np.sum(w * raw[p[0]]), np.sum(w * raw[p[1]]))
+                                for p in pairs}}
         for name, vals in metric.items():
             for t in kinds:
                 out[f"{name}|{t}"] = float(np.mean([v for p, v in vals.items() if types[p] == t]))
-            sign = -1 if name == "gain" else 1  # positive = foundation models more alike than the reference
+            sign = -1 if name.startswith("gain") else 1  # positive = foundation models more alike than the reference
             out[f"{name}: cross-org FM vs {ref}"] = sign * (out[f"{name}|cross-org FM"] - out[f"{name}|{ref}"])
             # same contrast holding pair skill fixed
             X = [[1, (sk[a] + sk[b]) / 2, abs(sk[a] - sk[b])] + [types[(a, b)] == t for t in kinds if t != ref]
@@ -199,7 +203,8 @@ def main():
     sk = three.skill(np.ones(n))
     pair_rows = [{"a": a, "b": b, "type": types[(a, b)], "mean_skill": (sk[a] + sk[b]) / 2,
                   "corr3": float(corr_with(diff3[(a, b)], (a, b), np.ones(n))),
-                  "gain": float(1 - ens[(a, b)].mean() / ((raw[a] + raw[b]) / 2).mean())} for a, b in pairs]
+                  "gain": float(1 - ens[(a, b)].mean() / ((raw[a] + raw[b]) / 2).mean()),
+                  "gain_best": float(1 - ens[(a, b)].mean() / min(raw[a].mean(), raw[b].mean()))} for a, b in pairs]
     out = {"models": models, "groups": {"FM": fm, "supervised": sup, "classical": cl}, "reference_pair_type": ref,
            "summary": summary, "failure_clustering": clustering, "rescue": rescue, "ensembles": ensembles,
            "by_config": by_config, "pairs": pair_rows, "skill": sk,

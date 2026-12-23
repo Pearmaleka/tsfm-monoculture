@@ -47,7 +47,7 @@ def pairs(ex):
     y = np.arange(len(types))[::-1]
     for ax, key, title, xlabel in (
         (axes[0], "corr3", "Do two models miss on the same items?", "residual correlation of log CRPS"),
-        (axes[1], "gain", "What does averaging the two buy?", "CRPS saved vs the members' mean"),
+        (axes[1], "gain_best", "Does averaging beat the better model?", "CRPS saved vs the better member"),
     ):
         rng = np.random.default_rng(0)
         for yi, t in zip(y, types, strict=True):
