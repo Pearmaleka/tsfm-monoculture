@@ -55,6 +55,10 @@ def moirai2(items):
     return out
 
 
+DAILY_DOMAIN = {"us_births/D": "Healthcare", "restaurant/D": "Sales", "covid_deaths/D": "Healthcare",
+                "saugeenday/D": "Nature", "hierarchical_sales/D": "Sales"}
+
+
 def flowstate(items):
     import torch
     from tsfm_public.models.flowstate import FlowStateForPrediction
@@ -65,8 +69,9 @@ def flowstate(items):
     levels = list(model.config.quantiles)
     out = []
     for it in items:
-        f = it["freq"].split("-")[0]
-        sf = get_fixed_factor(f if f != "A" else "Y")
+        # GIFT-Eval's domain decides whether daily data get a weekly cycle in FlowState's scale factor
+        domain = DAILY_DOMAIN.get(it["config"])
+        sf = get_fixed_factor(it["freq"].split("-")[0], domain)
         x = torch.tensor(it["context"], dtype=torch.float32)[None, :, None]
         with torch.no_grad():
             o = model(past_values=x, scale_factor=sf, prediction_length=len(it["future"]), batch_first=True)
