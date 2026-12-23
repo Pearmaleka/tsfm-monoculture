@@ -14,8 +14,9 @@ from "is a learned model" or from "is a good model".
 ## What is added
 
 Two supervised deep models trained per configuration on each series' data before its earliest evaluation window
-(N-HiTS and PatchTST, neuralforecast, quantile loss, 300 steps of 256 windows, learning rate halved every 100 steps; `experiments/forecast_supervised.py`). They share
-no pretraining data with any foundation model or with each other beyond the configuration's own training data.
+(N-HiTS and PatchTST, neuralforecast, quantile loss, 300 steps of 256 windows, learning rate halved every 100
+steps; `experiments/forecast_supervised.py`). They share no pretraining data with any foundation model or with each
+other beyond the configuration's own training data.
 
 Comparison of interest (exploratory): mean residual correlation of cross-organisation foundation pairs against
 foundation-supervised pairs, with the same leave-pair-out difficulty extended to three equally weighted groups,
