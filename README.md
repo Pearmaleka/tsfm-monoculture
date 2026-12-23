@@ -9,13 +9,13 @@ swapping one vendor's model for another, or averaging several of them, buys less
 
 ## Why this question
 
-Benchmarks rank models by average error. Users then pick the top model, or ensemble a few, and the top of the
-GIFT-Eval leaderboard is now held by agents that orchestrate foundation models. Whether that helps depends on
-something averages do not show: do the models fail on different items? Correlated errors across large models have
-been documented for language models (Kim et al., ICML 2025) and argued about as "algorithmic monoculture"
-(Kleinberg and Raghavan, 2021; Bommasani et al., 2022). Time-series foundation models are trained on overlapping
-public corpora with similar recipes, so the same could hold for them, but nobody has checked at the level of single
-forecasts.
+Benchmarks rank models by average error. Users then pick the top model or ensemble a few, and several of the
+strongest GIFT-Eval entries are systems that select or combine foundation models (for example TimeCopilot,
+arXiv:2509.00616, and Cao et al., arXiv:2512.16022). Whether that helps depends on something averages do not show:
+do the models fail on different items? Correlated errors across large models have been documented for language
+models (Kim et al., ICML 2025) and discussed as algorithmic monoculture (Kleinberg and Raghavan, PNAS 2021;
+Bommasani et al., NeurIPS 2022). Time-series foundation models are trained on overlapping public corpora with
+similar recipes, so the same could hold for them. We did not find a study that checks it forecast by forecast.
 
 ## Design
 
