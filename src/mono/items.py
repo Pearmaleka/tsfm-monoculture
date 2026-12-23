@@ -114,6 +114,14 @@ def build(seed: int = 0) -> list[Item]:
     return items
 
 
+def download() -> None:
+    """The GIFT-Eval test files of the 19 configurations (about 165 MB) into data/gifteval."""
+    from huggingface_hub import snapshot_download
+
+    patterns = [f"{path}/*" for path, _, _ in CONFIGS.values()]
+    snapshot_download("Salesforce/GiftEval", repo_type="dataset", local_dir=DATA, allow_patterns=patterns)
+
+
 def save(items: list[Item]) -> None:
     ITEMS.parent.mkdir(exist_ok=True)
     with open(ITEMS, "wb") as f:
@@ -126,6 +134,8 @@ def load() -> list[Item]:
 
 
 if __name__ == "__main__":
+    if not all((DATA / path).exists() for path, _, _ in CONFIGS.values()):
+        download()
     its = build()
     save(its)
     from collections import Counter
