@@ -41,7 +41,8 @@ def run(items, which):
         inp = int(max(2 * h, min(5 * h, shortest - h - 1, 512)))
         common = dict(h=h, input_size=inp, loss=MQLoss(quantiles=QUANTILES), max_steps=300, scaler_type="robust",
                       enable_progress_bar=False, enable_model_summary=False, logger=False, accelerator="cpu",
-                      random_seed=0, start_padding_enabled=True, windows_batch_size=256)
+                      random_seed=0, start_padding_enabled=True, windows_batch_size=256,
+                      num_lr_decays=3)
         model = NHITS(**common) if which == "nhits" else PatchTST(**common)
         nf = NeuralForecast(models=[model], freq=1)
         nf.fit(df=train)
@@ -78,8 +79,8 @@ if __name__ == "__main__":
     which = sys.argv[1]
     limit = int(sys.argv[2]) if len(sys.argv) > 2 else None
     items = load_items()
-    if limit:  # smoke test: one configuration
-        cfg = items[0]["config"]
+    if limit:  # smoke test: one configuration (the first, or the one named)
+        cfg = sys.argv[3] if len(sys.argv) > 3 else items[0]["config"]
         items = [it for it in items if it["config"] == cfg][:limit]
     with Timer() as t:
         q = run(items, which)
