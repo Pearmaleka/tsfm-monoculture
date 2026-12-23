@@ -142,6 +142,12 @@ What this says:
 So the shared failures can be measured but, with these signals and this much data, not routed around early enough
 to beat always using the best foundation model.
 
+## A related pilot that did not pass
+
+`pilots/rationality/` tests whether these models update their forecasts like rational forecasters (the
+Coibion-Gorodnichenko regression of errors on revisions). All seven tested over-react to the newest observation, but
+correcting for it makes forecasts worse, so the pilot stopped at its pre-set go/no-go check (`RESULT.md`).
+
 ## Why this question
 
 Benchmarks rank models by average error. Users then pick the top model or ensemble a few, and several of the
