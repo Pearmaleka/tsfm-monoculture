@@ -128,6 +128,17 @@ def main():
     kinds = sorted(set(types.values()))
     ref = "FM-supervised" if sup else "FM-classical"
 
+    naive = "seasonal-naive"
+    fail = {m: raw[m] > raw[naive] for m in models if m != naive}
+    fail_pairs = [p for p in pairs if naive not in p]
+
+    def log_odds(a, b, w):
+        """Log odds ratio of failing together; unlike P3's lift it does not depend on the two failure rates."""
+        fa, fb = fail[a], fail[b]
+        n11, n10 = np.sum(w * (fa & fb)), np.sum(w * (fa & ~fb))
+        n01, n00 = np.sum(w * (~fa & fb)), np.sum(w * (~fa & ~fb))
+        return float(np.log((n11 + 0.5) * (n00 + 0.5) / ((n10 + 0.5) * (n01 + 0.5))))
+
     def stats(w):
         out = {}
         sk = three.skill(w)
@@ -137,24 +148,25 @@ def main():
                   # over the better member: does adding the second model help the first? (P4's denominator, the
                   # members' mean, rewards a skill gap even when the worse member adds nothing)
                   "gain_best": {p: 1 - np.sum(w * ens[p]) / min(np.sum(w * raw[p[0]]), np.sum(w * raw[p[1]]))
-                                for p in pairs}}
+                                for p in pairs},
+                  "cofail_log_odds": {p: log_odds(*p, w) for p in fail_pairs}}
         for name, vals in metric.items():
             for t in kinds:
-                out[f"{name}|{t}"] = float(np.mean([v for p, v in vals.items() if types[p] == t]))
+                v = [v for p, v in vals.items() if types[p] == t]
+                if v:
+                    out[f"{name}|{t}"] = float(np.mean(v))
             sign = -1 if name.startswith("gain") else 1  # positive = foundation models more alike than the reference
             out[f"{name}: cross-org FM vs {ref}"] = sign * (out[f"{name}|cross-org FM"] - out[f"{name}|{ref}"])
             # same contrast holding pair skill fixed
             X = [[1, (sk[a] + sk[b]) / 2, abs(sk[a] - sk[b])] + [types[(a, b)] == t for t in kinds if t != ref]
-                 for a, b in pairs]
-            beta = np.linalg.lstsq(np.array(X, float), np.array([vals[p] for p in pairs]), rcond=None)[0]
+                 for a, b in vals]
+            beta = np.linalg.lstsq(np.array(X, float), np.array(list(vals.values())), rcond=None)[0]
             col = 3 + [t for t in kinds if t != ref].index("cross-org FM")
             out[f"{name}: cross-org FM vs {ref}, skill-adjusted"] = float(sign * beta[col])
         return out
 
     summary = summarise(stats, series)
 
-    naive = "seasonal-naive"
-    fail = {m: raw[m] > raw[naive] for m in models if m != naive}
     clustering = failure_clustering(fail, fm, configs)
     k = np.sum([fail[m] for m in fm], axis=0)
     others = [m for m in models if m not in fm and m != naive]

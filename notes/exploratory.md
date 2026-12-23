@@ -29,6 +29,9 @@ Also exploratory, chosen because they need no difficulty model:
   gap: averaging a good model with a biased one beats their mean by a lot even when it does not beat the good model,
   so P4 favours foundation-classical pairs whether or not the classical models add anything. The gain over the
   better member asks the practical question: does adding the second model help the first?
+- the log odds ratio of two models failing on the same item. P3's lift, P(both fail) / (P(m fails) P(n fails)),
+  cannot exceed 1 / max(P(m fails), P(n fails)), so pairs of accurate models (rare failures) can reach far higher
+  lifts than pairs that include a classical model; the odds ratio does not depend on the failure rates;
 - the number of foundation models failing on the same item against the Poisson-binomial distribution expected if
   failures were independent within each configuration (each model keeping its failure rate there), and how often
   another model beats every foundation model on the items where all of them fail;
