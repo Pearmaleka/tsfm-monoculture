@@ -136,6 +136,34 @@ def heatmap(ex):
     plt.close(fig)
 
 
+def router(rt):
+    """Out-of-sample gains of routing items away from the default, by fallback; and where they come from."""
+    fams = [("classical", "to AutoCES", SERIES[1]), ("foundation", "to TimesFM-3", SERIES[0])]
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.2), gridspec_kw={"width_ratios": [1.25, 1]})
+    ax = axes[0]
+    rows = [(rule, key, label, color) for rule in ("learned gate", "backtest rule") for key, label, color in fams]
+    for yi, (rule, key, _, color) in zip(range(len(rows))[::-1], rows, strict=True):
+        g = 100 * np.array(rt[key][rule]["geometric gain"])
+        ax.plot(g[1:], [yi, yi], color=color, lw=2, solid_capstyle="round")
+        ax.plot(g[0], yi, "o", color=color, ms=6)
+    ax.set_yticks(range(len(rows))[::-1], [f"{rule}, {label}" for rule, _, label, _ in rows], fontsize=8)
+    ax.axvline(0, color=INK, lw=0.8)
+    tidy(ax, "CRPS saved by routing, out of sample", "geometric relative gain over always Chronos-3-small, %")
+    ax = axes[1]
+    x = np.arange(2)
+    for k, (key, label, color) in enumerate(fams):
+        r = rt[key]["learned gate"]
+        v = 100 * np.array([r["geometric gain, most FMs fail"], r["geometric gain, other items"]])
+        ax.bar(x + (k - 0.5) * 0.36, v, width=0.34, color=color, label=f"gate {label}")
+    ax.set_xticks(x, ["items where at least 8\nfoundation models fail", "all other items"], fontsize=8)
+    ax.axhline(0, color=INK, lw=0.8)
+    tidy(ax, "Where the learned gate gains", ylabel="geometric relative gain, %", grid="y")
+    ax.legend(frameon=False, fontsize=7.5)
+    fig.tight_layout()
+    fig.savefig(FIG / "router.png", dpi=150)
+    plt.close(fig)
+
+
 def main():
     FIG.mkdir(exist_ok=True)
     ex = json.loads((RES / "exploratory.json").read_text())
@@ -143,6 +171,8 @@ def main():
     skill(ex)
     failures(ex)
     heatmap(ex)
+    if (RES / "router.json").exists():
+        router(json.loads((RES / "router.json").read_text()))
 
 
 if __name__ == "__main__":

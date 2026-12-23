@@ -101,13 +101,15 @@ def sundial(items, seed=0, samples=20):  # 20 samples, as in the Sundial paper
     return out
 
 
-def stats(items):
+def stats(items, only=None):
     import pandas as pd
     from statsforecast import StatsForecast
     from statsforecast.models import AutoCES, AutoETS, AutoTheta, SeasonalNaive
 
     # AutoARIMA is left out: with season 24 it takes about 20 s per series on this machine (notes/deviations.md)
     names = {"SeasonalNaive": "seasonal-naive", "AutoETS": "auto-ets", "AutoTheta": "auto-theta", "CES": "auto-ces"}
+    if only:  # each model is fitted on its own, so a subset gives the same forecasts
+        names = {k: v for k, v in names.items() if v in only}
     res = {v: [None] * len(items) for v in names.values()}
     groups = {}
     for i, it in enumerate(items):
@@ -115,9 +117,10 @@ def stats(items):
     for (h, m), idx in groups.items():
         df = pd.concat(pd.DataFrame({"unique_id": str(i), "ds": np.arange(len(items[i]["context"][-STATS_CONTEXT:])),
                                      "y": items[i]["context"][-STATS_CONTEXT:].astype(float)}) for i in idx)
-        sf = StatsForecast(models=[SeasonalNaive(season_length=m), AutoETS(season_length=m),
-                                   AutoTheta(season_length=m), AutoCES(season_length=m)],
-                           freq=1, n_jobs=1, fallback_model=SeasonalNaive(season_length=m))
+        models = {"SeasonalNaive": SeasonalNaive(season_length=m), "AutoETS": AutoETS(season_length=m),
+                  "AutoTheta": AutoTheta(season_length=m), "CES": AutoCES(season_length=m)}
+        sf = StatsForecast(models=[models[k] for k in names], freq=1, n_jobs=1,
+                           fallback_model=SeasonalNaive(season_length=m))
         fc = sf.forecast(df=df, h=h, level=[20, 40, 60, 80])
         for i in idx:
             g = fc[fc["unique_id"] == str(i)]
@@ -142,6 +145,8 @@ if __name__ == "__main__":
     with Timer() as t:
         if name == "stats":
             out = stats(items)
+        elif name == "auto-ces":  # the router's backtests need only this one
+            out = stats(items, only=["auto-ces"])
         elif name in ("toto", "sundial"):
             out = {name if seed == 0 else f"{name}-seed{seed}": globals()[name](items, seed=seed)}
         else:
