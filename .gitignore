@@ -5,3 +5,7 @@ results/*.log
 results/items.pkl
 results/backtest_items.pkl
 results/forecasts/bt-*
+results/prev_items.pkl
+results/nonews_items_*.pkl
+results/forecasts/prev-*
+results/forecasts/nonews-*
