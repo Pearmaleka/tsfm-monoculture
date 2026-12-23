@@ -1,0 +1,246 @@
+{
+ "n_items": 1344,
+ "n_items_most_FMs_fail": 68,
+ "fallbacks": {
+  "classical": "AutoCES",
+  "foundation": "TimesFM-3"
+ },
+ "gate": {
+  "max_depth": 3,
+  "learning_rate": 0.05,
+  "max_iter": 200,
+  "min_samples_leaf": 20,
+  "l2_regularization": 1.0,
+  "random_state": 0
+ },
+ "classical": {
+  "learned gate": {
+   "share routed": 0.07068452380952381,
+   "geometric gain": [
+    0.0012045870951276072,
+    -0.005789828863126489,
+    0.007853965968335893
+   ],
+   "arithmetic gain": [
+    -0.02050566375682039,
+    -0.05896201454132271,
+    0.005327428521545235
+   ],
+   "geometric gain, most FMs fail": 0.029912200685106027,
+   "geometric gain, other items": -0.0003489091713917425,
+   "share of oracle gain": 0.023207780772079797
+  },
+  "backtest rule": {
+   "share routed": 0.11383928571428571,
+   "geometric gain": [
+    -0.03943979823021748,
+    -0.055550037343006585,
+    -0.025170119445763882
+   ],
+   "arithmetic gain": [
+    -0.13608245844740452,
+    -0.22385742176886766,
+    -0.06934345468914126
+   ],
+   "geometric gain, most FMs fail": 0.0007703650941733864,
+   "geometric gain, other items": -0.04162750724862807,
+   "share of oracle gain": -0.7598538907848629
+  },
+  "oracle": {
+   "share routed": 0.18229166666666666,
+   "geometric gain": [
+    0.05190444993244636,
+    0.04225632100113812,
+    0.06168651797251062
+   ],
+   "arithmetic gain": [
+    0.07168919914711724,
+    0.05225409656478006,
+    0.09157759161483128
+   ],
+   "geometric gain, most FMs fail": 0.12279119022099982,
+   "geometric gain, other items": 0.04796996292086009
+  },
+  "learned gate with margin (post hoc)": {
+   "share routed": 0.04538690476190476,
+   "geometric gain": [
+    -0.0012636969796531172,
+    -0.007707047895374913,
+    0.004707095293200498
+   ],
+   "arithmetic gain": [
+    -0.02134542782792992,
+    -0.059798143525582055,
+    0.004028272240042629
+   ],
+   "geometric gain, most FMs fail": 0.03574604421182448,
+   "geometric gain, other items": -0.0032753962421951943,
+   "share of oracle gain": -0.024346601905960254,
+   "margins chosen": [
+    0.05,
+    0.2,
+    0.0,
+    0.1,
+    0.0
+   ]
+  },
+  "diagnostics": {
+   "spearman(predicted, actual log ratio)": 0.6933896437498344,
+   "spearman(backtest ratio, actual log ratio)": 0.4970076445240936,
+   "fallback better, all items": 0.18229166666666666,
+   "fallback better, items the learned gate routes": 0.5157894736842106,
+   "fallback better, items the backtest rule routes": 0.32679738562091504
+  },
+  "fallback alone": {
+   "geometric gain": -0.840892606264404,
+   "arithmetic gain": -0.6439239841384228
+  }
+ },
+ "foundation": {
+  "learned gate": {
+   "share routed": 0.3013392857142857,
+   "geometric gain": [
+    0.006332805222184934,
+    -0.004360835651046574,
+    0.015924410710032113
+   ],
+   "arithmetic gain": [
+    -0.01909005727016644,
+    -0.049313509911163185,
+    0.0023833021306336227
+   ],
+   "geometric gain, most FMs fail": -0.0015683643599266883,
+   "geometric gain, other items": 0.0067521169547977156,
+   "share of oracle gain": 0.09541793629312037
+  },
+  "backtest rule": {
+   "share routed": 0.3169642857142857,
+   "geometric gain": [
+    -0.028350575746584505,
+    -0.06512871020690666,
+    -0.0008841280450261279
+   ],
+   "arithmetic gain": [
+    -0.01670088240776635,
+    -0.05400299060833592,
+    0.008969622027178274
+   ],
+   "geometric gain, most FMs fail": -0.014942560857716058,
+   "geometric gain, other items": -0.029070060098716155,
+   "share of oracle gain": -0.42716510859741175
+  },
+  "oracle": {
+   "share routed": 0.4099702380952381,
+   "geometric gain": [
+    0.06636912794603722,
+    0.0572635041487492,
+    0.07608275616106917
+   ],
+   "arithmetic gain": [
+    0.06603534029415525,
+    0.05284446239260031,
+    0.08059305022830225
+   ],
+   "geometric gain, most FMs fail": 0.06252401823342901,
+   "geometric gain, other items": 0.06657359655167328
+  },
+  "learned gate with margin (post hoc)": {
+   "share routed": 0.1793154761904762,
+   "geometric gain": [
+    0.008291680085073527,
+    0.001178015730337678,
+    0.015708438828926644
+   ],
+   "arithmetic gain": [
+    -0.003791365782620071,
+    -0.01567948319137948,
+    0.006654519844027973
+   ],
+   "geometric gain, most FMs fail": 0.006818713716255531,
+   "geometric gain, other items": 0.00837011538632837,
+   "share of oracle gain": 0.12493278639754386,
+   "margins chosen": [
+    0.0,
+    0.05,
+    0.05,
+    0.0,
+    0.05
+   ]
+  },
+  "diagnostics": {
+   "spearman(predicted, actual log ratio)": 0.34047659250044193,
+   "spearman(backtest ratio, actual log ratio)": 0.27688222482066094,
+   "fallback better, all items": 0.4099702380952381,
+   "fallback better, items the learned gate routes": 0.5209876543209877,
+   "fallback better, items the backtest rule routes": 0.5164319248826291
+  },
+  "fallback alone": {
+   "geometric gain": -0.15272715014785754,
+   "arithmetic gain": -0.13239315347436986
+  }
+ },
+ "R1": [
+  0.0012045870951276072,
+  -0.005789828863126489,
+  0.007853965968335893
+ ],
+ "R2": [
+  -0.005128218127057327,
+  -0.017215264272272674,
+  0.006871483785461113
+ ],
+ "backtest rule contrast": [
+  -0.011089222483632977,
+  -0.039220762487658885,
+  0.02628499494923851
+ ],
+ "margin gate contrast (post hoc)": [
+  -0.009555377064726644,
+  -0.019577548594367885,
+  -0.0002502173133806769
+ ],
+ "R1 holds": false,
+ "R2 holds": false,
+ "other fold seeds": {
+  "1": {
+   "classical": 0.0023290584555744065,
+   "foundation": 0.007139440289434695
+  },
+  "2": {
+   "classical": 0.0014869726366681935,
+   "foundation": 0.009728667063079732
+  },
+  "3": {
+   "classical": 0.0016290747186837873,
+   "foundation": 0.005072057329308821
+  },
+  "4": {
+   "classical": -0.00011588074905710677,
+   "foundation": 0.009376441664922464
+  },
+  "5": {
+   "classical": -0.0011500563417332632,
+   "foundation": 0.006838872689218345
+  },
+  "6": {
+   "classical": 0.0012599600893140606,
+   "foundation": 0.00721449991969747
+  },
+  "7": {
+   "classical": 0.003115954963569312,
+   "foundation": 0.0058233485055387835
+  },
+  "8": {
+   "classical": -0.0015457336114432785,
+   "foundation": 0.004463652532945672
+  },
+  "9": {
+   "classical": 0.001322464515055799,
+   "foundation": 0.004442560801011908
+  },
+  "10": {
+   "classical": -0.000838613571980229,
+   "foundation": 0.005605483088181873
+  }
+ }
+}

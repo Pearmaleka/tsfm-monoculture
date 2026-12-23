@@ -155,7 +155,10 @@ def router(rt):
         r = rt[key]["learned gate"]
         v = 100 * np.array([r["geometric gain, most FMs fail"], r["geometric gain, other items"]])
         ax.bar(x + (k - 0.5) * 0.36, v, width=0.34, color=color, label=f"gate {label}")
-    ax.set_xticks(x, ["items where at least 8\nfoundation models fail", "all other items"], fontsize=8)
+    n_shared = rt["n_items_most_FMs_fail"]
+    labels = [f"items where at least 8\nfoundation models fail ({n_shared})",
+              f"all other items ({rt['n_items'] - n_shared})"]
+    ax.set_xticks(x, labels, fontsize=8)
     ax.axhline(0, color=INK, lw=0.8)
     tidy(ax, "Where the learned gate gains", ylabel="geometric relative gain, %", grid="y")
     ax.legend(frameon=False, fontsize=7.5)

@@ -11,6 +11,12 @@ fail together: on 20 of 1344 items (1.5%) all ten are worse than seasonal naive,
 classical model beats the best of them. The five pre-registered predictions all hold, but each of them turned out to
 be tilted towards holding (below), so the evidence is the bias-checked comparisons, not the pass marks.
 
+**Follow-up result.** A second pre-registered experiment asked whether a gate can route items around those shared
+failures. Here it cannot. A gate that sends items to a classical model saves 0.1% of CRPS [-0.6, +0.8], no more
+than one that sends them to another vendor's foundation model, and choosing per series by recent backtests makes
+forecasts worse. The shared failures are real but, with these signals, not actionable
+([details](#can-a-gate-route-around-the-shared-failures)).
+
 ![Agreement by pair type](figures/pairs.png)
 
 ## Results
@@ -92,7 +98,49 @@ have to know in advance which items those are.
 - The comparisons in the second table were planned before the data but are exploratory; the tetrachoric measure
   and the run without Chronos-Bolt-small were added after the first full run.
 - Sixteen items with all-zero contexts were dropped because the scale is undefined (`notes/deviations.md`).
+- The router had 68 items where most foundation models fail to learn from; a larger sample might find them better.
 
+
+## Can a gate route around the shared failures?
+
+A follow-up, pre-registered in `notes/router-preregistration.md` and pushed before any backtest was run. The default
+is Chronos-3-small. Per item, a gate decides whether to use a fallback instead. It sees the context, up to three
+backtest windows inside it, both forecasts, and simple series statistics. One rule picks the fallbacks: the best
+model of each family from outside Amazon, AutoCES (classical) and TimesFM-3 (foundation). Gates are trained with
+5-fold cross-validation grouped by series, so every decision comes from a gate that never saw the item's series.
+
+| fallback | rule | items routed | CRPS saved, geometric [95% CI] | arithmetic | 68 items where >= 8 FMs fail | other items |
+|---|---|---|---|---|---|---|
+| AutoCES | learned gate | 7% | +0.1% [-0.6, +0.8] | -2.1% | +3.0% | -0.0% |
+| AutoCES | backtest rule | 11% | -3.9% [-5.6, -2.5] | -13.6% | +0.1% | -4.2% |
+| AutoCES | per-item oracle | 18% | +5.2% [+4.2, +6.2] | +7.2% | +12.3% | +4.8% |
+| TimesFM-3 | learned gate | 30% | +0.6% [-0.4, +1.6] | -1.9% | -0.2% | +0.7% |
+| TimesFM-3 | backtest rule | 32% | -2.8% [-6.5, -0.1] | -1.7% | -1.5% | -2.9% |
+| TimesFM-3 | per-item oracle | 41% | +6.6% [+5.7, +7.6] | +6.6% | +6.3% | +6.7% |
+
+**Neither prediction holds.** R1, that the gate to AutoCES saves CRPS: +0.1% [-0.6, +0.8]. R2, that it saves more
+than the gate to TimesFM-3: difference -0.5% [-1.7, +0.7]. Ten other fold assignments give -0.2% to +0.3% for
+AutoCES and +0.4% to +1.0% for TimesFM-3.
+
+![Routing gains](figures/router.png)
+
+What this says:
+
+- The monoculture shows where it should. On the items where most foundation models fail, leaving the family has
+  twice the headroom of switching vendors (12.3% against 6.3%), and the gate to AutoCES recovers 3% there. But those
+  are 5% of the items, and the gate cannot keep its switches to them. It ranks items well (Spearman 0.69 between
+  predicted and actual log ratio, out of fold), yet AutoCES is better on only 52% of the items it sends there: the
+  cases near the decision boundary go either way, and a wrong switch to a model this much weaker costs more than a
+  right one gains.
+- Choosing per series whichever model did better on recent windows of its own history, a common practice, makes
+  forecasts worse with either fallback (-3.9% and -2.8%). For a single item, which model wins does not carry over
+  from one window to the next.
+- Post hoc, a gate that switches only when the predicted gain clears a margin chosen by inner cross-validation saves
+  0.8% [+0.1, +1.6] with TimesFM-3 and nothing with AutoCES (-0.1% [-0.8, +0.5]). On average, switching vendors is
+  the better bet, because the classical fallback is so much worse on the 95% of items where the family is fine.
+
+So the shared failures can be measured but, with these signals and this much data, not routed around early enough
+to beat always using the best foundation model.
 
 ## Why this question
 
@@ -136,13 +184,17 @@ python -m mono.items          # downloads the GIFT-Eval test files (165 MB), wri
 experiments/run_resume.sh     # every model, skipping finished ones; environments in experiments/envs.md
 python experiments/analyze.py # pre-registered tests -> results/summary.json
 python experiments/explore.py # exploratory -> results/exploratory.json
+python experiments/backtest_items.py && experiments/run_router.sh   # router backtests
+python experiments/router_features.py && python experiments/router.py
 python experiments/figures.py
 ```
 
 The GIFT-Eval data are not in the repository; the per-item forecasts of every model are
 (`results/forecasts/*.npz`, nine quantiles per step), so after `python -m mono.items` the analysis reruns without
-running any model. `results/summary.json` and `results/exploratory.json` hold every number quoted here. CI runs the
-tests, which include an end-to-end run of the analysis on synthetic forecasts.
+running any model. `results/summary.json`, `results/exploratory.json` and `results/router.json` hold every number
+quoted here. `results/router_features.npz` holds the router's features and per-item scores (derived numbers only),
+so `router.py` runs without the data. CI runs the tests, which include end-to-end runs of the analysis and the
+router on synthetic data.
 
 ## Files
 
@@ -153,4 +205,5 @@ tests, which include an end-to-end run of the analysis on synthetic forecasts.
 | `experiments/analyze.py` | the pre-registered tests |
 | `experiments/explore.py` | supervised comparators, failure clustering, ensemble selection |
 | `experiments/pilot_gifteval.py` | config-level look at the public leaderboard (seen before registering) |
-| `notes/` | pre-registration, deviations, exploratory plan |
+| `experiments/backtest_items.py`, `router_features.py`, `router.py` | the router follow-up |
+| `notes/` | pre-registrations (main study, router), deviations, exploratory plan |

@@ -42,6 +42,27 @@ def gate_predictions(X, y, fold):
     return pred
 
 
+MARGINS = [0.0, 0.05, 0.1, 0.2, 0.3]
+
+
+def margin_gate(X, y, c_def, c_fb, series, fold):
+    """Post hoc: route only when the predicted log ratio is below -t, with t picked by inner cross-validation on the
+    training folds (so the choice never sees the test fold)."""
+    route, chosen = np.zeros(len(y), bool), []
+    for f in np.unique(fold):
+        test = fold == f
+        tr = ~test
+        pred_in = gate_predictions(X[tr], y[tr], folds(series[tr], seed=1))
+
+        def inner_gain(t, tr=tr, pred_in=pred_in):
+            return gains(c_def[tr], np.where(pred_in < -t, c_fb[tr], c_def[tr]), np.ones(tr.sum()))[0]
+
+        t = max(MARGINS, key=inner_gain)
+        route[test] = HistGradientBoostingRegressor(**GATE).fit(X[tr], y[tr]).predict(X[test]) < -t
+        chosen.append(t)
+    return route, chosen
+
+
 def log_ratio(c_new, c_old):
     return np.log(np.maximum(c_new, FLOOR)) - np.log(np.maximum(c_old, FLOOR))
 
@@ -51,6 +72,11 @@ def gains(c_def, c_route, w):
     geo = 1 - np.exp(np.sum(w * log_ratio(c_route, c_def)) / w.sum())
     arith = 1 - np.sum(w * c_route) / np.sum(w * c_def)
     return geo, arith
+
+
+def spearman(a, b):
+    ra, rb = np.argsort(np.argsort(a)), np.argsort(np.argsort(b))
+    return float(np.corrcoef(ra, rb)[0, 1])
 
 
 def cluster_weights(series, rng):
@@ -72,13 +98,17 @@ def main():
     series, c_def = d["series"], d["crps_default"]
     shared = d["n_fm_fail"] >= 8
     fold = folds(series)
-    routes, out = {}, {"n_items": len(series), "fallbacks": FALLBACK_NAMES, "gate": GATE}
+    routes, out = {}, {"n_items": len(series), "n_items_most_FMs_fail": int(shared.sum()),
+                       "fallbacks": FALLBACK_NAMES, "gate": GATE}
     for key in FALLBACK_NAMES:
         X, c_fb = d[f"X_{key}"], d[f"crps_{key}"]
         y = np.clip(log_ratio(c_fb, c_def), -5, 5)
-        learned = gate_predictions(X, y, fold) < 0
+        gate_pred = gate_predictions(X, y, fold)
+        learned = gate_pred < 0
         rule = np.nan_to_num(X[:, 0], nan=0.0) < 0  # mean backtest log ratio below 0
-        routes[key] = {"learned gate": learned, "backtest rule": rule, "oracle": c_fb < c_def}
+        margin_route, margins = margin_gate(X, y, c_def, c_fb, series, fold)
+        routes[key] = {"learned gate": learned, "backtest rule": rule, "oracle": c_fb < c_def,
+                       "learned gate with margin (post hoc)": margin_route}
         res = {}
         for name, r in routes[key].items():
             c_route = np.where(r, c_fb, c_def)
@@ -90,8 +120,15 @@ def main():
                                                                       np.ones(shared.sum()))[0]),
                          "geometric gain, other items": float(gains(c_def[~shared], c_route[~shared],
                                                                     np.ones((~shared).sum()))[0])}
-        for name in ("learned gate", "backtest rule"):
+        for name in ("learned gate", "backtest rule", "learned gate with margin (post hoc)"):
             res[name]["share of oracle gain"] = res[name]["geometric gain"][0] / res["oracle"]["geometric gain"][0]
+        res["learned gate with margin (post hoc)"]["margins chosen"] = margins
+        # how well the out-of-fold predictions rank the items, and how often a routed item really is better there
+        res["diagnostics"] = {"spearman(predicted, actual log ratio)": spearman(gate_pred, y),
+                              "spearman(backtest ratio, actual log ratio)": spearman(np.nan_to_num(X[:, 0]), y),
+                              "fallback better, all items": float(np.mean(c_fb < c_def)),
+                              "fallback better, items the learned gate routes": float(np.mean((c_fb < c_def)[learned])),
+                              "fallback better, items the backtest rule routes": float(np.mean((c_fb < c_def)[rule]))}
         res["fallback alone"] = {"geometric gain": float(gains(c_def, c_fb, np.ones(len(c_def)))[0]),
                                  "arithmetic gain": float(gains(c_def, c_fb, np.ones(len(c_def)))[1])}
         out[key] = res
@@ -107,6 +144,7 @@ def main():
     out["R1"] = out["classical"]["learned gate"]["geometric gain"]
     out["R2"] = contrast("learned gate")
     out["backtest rule contrast"] = contrast("backtest rule")
+    out["margin gate contrast (post hoc)"] = contrast("learned gate with margin (post hoc)")
     out["R1 holds"] = out["R1"][1] > 0
     out["R2 holds"] = out["R2"][1] > 0
 
